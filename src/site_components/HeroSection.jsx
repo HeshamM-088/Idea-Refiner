@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Sparkles, ArrowRight, Copy, Check, Moon, Sun } from "lucide-react";
+import { createIdea, refineIdea } from "@/api/ideaApi";
 
 const HeroSection = ({ isDarkMode, toggleDarkMode }) => {
   const [userIdea, setUserIdea] = useState("");
@@ -8,29 +9,44 @@ const HeroSection = ({ isDarkMode, toggleDarkMode }) => {
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [isCopied, setIsCopied] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [ideaId, setIdeaId] = useState(null);
 
-  const handleImprove = () => {
+  const handleImprove = async () => {
     if (!userIdea.trim()) return;
 
     setIsLoading(true);
 
-    setTimeout(() => {
-      setImprovedIdea(generateImprovedIdea(userIdea));
+    try {
+      const data = await createIdea(userIdea);
+
+      setImprovedIdea(data.improvedText);
+      setIdeaId(data.id);
       setIsSubmitted(true);
+    } catch (error) {
+      console.error("Error creating idea:", error);
+      alert("Something went wrong. Please try again.");
+    } finally {
       setIsLoading(false);
-    }, 1200);
+    }
   };
 
-  const handleRefine = () => {
-    if (!refinementInput.trim()) return;
+  const handleRefine = async () => {
+    if (!refinementInput.trim() || !ideaId) return;
 
     setIsLoading(true);
 
-    setTimeout(() => {
-      setImprovedIdea(generateRefinedIdea(improvedIdea, refinementInput));
+    try {
+      const data = await refineIdea(ideaId, refinementInput);
+      console.log(data);
+
+      setImprovedIdea(data.improvedText);
       setRefinementInput("");
+    } catch (error) {
+      console.error("Error refining idea:", error);
+      alert("Something went wrong. Please try again.");
+    } finally {
       setIsLoading(false);
-    }, 1200);
+    }
   };
 
   const handleCopy = async () => {
@@ -45,6 +61,7 @@ const HeroSection = ({ isDarkMode, toggleDarkMode }) => {
     setRefinementInput("");
     setIsSubmitted(false);
     setIsCopied(false);
+    setIdeaId(null);
   };
 
   return (
@@ -68,12 +85,12 @@ const HeroSection = ({ isDarkMode, toggleDarkMode }) => {
       <div className="text-center mb-12 sm:mb-16">
         <div className="inline-flex items-center gap-2 mb-6 px-4 py-2 bg-white dark:bg-gray-800 rounded-full shadow-sm border border-orange-100 dark:border-orange-900/30 transition-colors duration-300">
           <Sparkles className="w-4 h-4 text-orange-500" />
-          <span className="font-semibold  text-gray-700 dark:text-gray-300">
+          <span className="font-semibold text-gray-700 dark:text-gray-300">
             AI-Powered Idea Refinement
           </span>
         </div>
 
-        <h1 className=" mb-4 sm:mb-6 text-gray-900 dark:text-white px-4 transition-colors duration-300">
+        <h1 className="mb-4 sm:mb-6 text-gray-900 dark:text-white px-4 transition-colors duration-300">
           Turn rough website ideas into clear, build-ready prompts
         </h1>
 
@@ -99,7 +116,7 @@ const HeroSection = ({ isDarkMode, toggleDarkMode }) => {
             id="idea-input"
             value={userIdea}
             onChange={(e) => setUserIdea(e.target.value)}
-            placeholder="Example: I want to build a recipe app where users can save their favorite recipes and share them with friends..."
+            placeholder="Example: I want to build a recipe app..."
             className="w-full h-40 sm:h-48 px-4 py-3 bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-xl resize-none focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent transition-all placeholder:text-gray-400 dark:placeholder:text-gray-500 text-gray-900 dark:text-white"
             disabled={isSubmitted}
           />
@@ -119,11 +136,11 @@ const HeroSection = ({ isDarkMode, toggleDarkMode }) => {
               Refining...
             </>
           ) : (
-            <>
+            <span className="font-semibold w-full flex flex-wrap items-center justify-center gap-2">
               <Sparkles className="w-5 h-5" />
-              Improve my idea
+              Get The Prompt
               <ArrowRight className="w-5 h-5" />
-            </>
+            </span>
           )}
         </button>
       </div>
@@ -180,7 +197,7 @@ const HeroSection = ({ isDarkMode, toggleDarkMode }) => {
                 id="refinement-input"
                 value={refinementInput}
                 onChange={(e) => setRefinementInput(e.target.value)}
-                placeholder="Example: Add a feature for meal planning... or Make it focus on vegetarian recipes..."
+                placeholder="Example: Add a feature for meal planning..."
                 className="w-full h-32 px-4 py-3 bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-xl resize-none focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent transition-all placeholder:text-gray-400 dark:placeholder:text-gray-500 text-gray-900 dark:text-white"
               />
               <p className="mt-2 text-sm text-gray-500 dark:text-gray-400 transition-colors duration-300">
@@ -208,9 +225,9 @@ const HeroSection = ({ isDarkMode, toggleDarkMode }) => {
 
                 <button
                   onClick={handleReset}
-                  className="px-6 py-3 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-xl hover:bg-gray-200 dark:hover:bg-gray-600 transition-all duration-200 flex items-center justify-center gap-2"
+                  className="px-6 py-3 cursor-pointer  bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-xl hover:bg-gray-200 dark:hover:bg-gray-600 transition-all duration-200 flex items-center justify-center gap-2"
                 >
-                  Start over
+                  New Idea
                 </button>
               </div>
             </div>
@@ -220,44 +237,5 @@ const HeroSection = ({ isDarkMode, toggleDarkMode }) => {
     </div>
   );
 };
-
-function generateImprovedIdea(idea) {
-  return `Build a modern, responsive recipe sharing web application with the following features:
-
-**Core Functionality:**
-- User authentication system allowing users to create accounts and log in
-- Personal recipe collection where users can save and organize their favorite recipes
-- Recipe creation interface with fields for ingredients, instructions, prep time, and cooking time
-- Social sharing features enabling users to share recipes with friends and the community
-
-**User Experience:**
-- Clean, intuitive interface with easy navigation between saved recipes
-- Search and filter functionality to find recipes by name, ingredients, or category
-- Responsive design that works seamlessly on desktop, tablet, and mobile devices
-- Recipe cards with appealing imagery and quick-view summaries
-
-**Technical Requirements:**
-- Frontend: React with TypeScript for type safety
-- Styling: Tailwind CSS for modern, responsive design
-- State management for user data and recipe collections
-- Form validation for recipe creation and editing
-- Image upload capability for recipe photos
-
-This refined prompt provides clear structure and specific requirements that developers can use to build your application with confidence.`;
-}
-
-function generateRefinedIdea(previousIdea, refinement) {
-  return `${previousIdea}
-
-**Updated Based on Your Feedback:**
-${refinement}
-
-**Additional Features:**
-- Enhanced filtering for dietary preferences and restrictions
-- Nutrition information display for each recipe
-- Weekly meal planning calendar integration
-- Shopping list generator based on selected recipes
-- Recipe rating and review system`;
-}
 
 export default HeroSection;
